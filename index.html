@@ -1,0 +1,1496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>The Elm Architecture — interactive</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --line: #e3e3df;
+    --accent: #5a3ec8;
+    --accent-soft: #ece6ff;
+    --model: #2b8a3e;
+    --view:  #1864ab;
+    --msg:   #c92a2a;
+    --update:#9c36b5;
+    --code-bg: #f4f1ec;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 28px 0 10px; }
+  p  { color: #333; }
+  .lede { color: var(--muted); margin-top: 0; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow:auto; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: white; }
+  .pill.model  { background: var(--model); }
+  .pill.view   { background: var(--view); }
+  .pill.msg    { background: var(--msg); }
+  .pill.update { background: var(--update); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 18px;
+    margin-top: 12px;
+  }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .panel h3 { margin: 0 0 10px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  /* The cycle diagram */
+  .cycle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: stretch;
+    margin: 8px 0 4px;
+  }
+  .node {
+    border: 2px solid var(--line);
+    background: white;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-weight: 600;
+    text-align: center;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .node small { display:block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 2px;}
+  .node.model  { border-color: var(--model); }
+  .node.view   { border-color: var(--view); }
+  .node.msg    { border-color: var(--msg); }
+  .node.update { border-color: var(--update); }
+  .node.flash  { transform: scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.08); background: #fffbea; }
+  .arrows { color: var(--muted); text-align:center; font-size: 12px; margin: 2px 0 6px; }
+
+  /* counter widget inside its shadow root has its own styles */
+
+  .log {
+    height: 220px;
+    overflow:auto;
+    background: #0e1116;
+    color: #d8dee9;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .log .entry { margin-bottom: 6px; }
+  .log .t  { color: #6c7a89; }
+  .log .m  { color: #ff8787; }
+  .log .a  { color: #ffd43b; }
+  .log .mo { color: #69db7c; }
+
+  .state {
+    background: #0e1116; color: #d8dee9;
+    border-radius: 8px; padding: 10px 12px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+    white-space: pre-wrap;
+  }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  button.demo {
+    border: 1px solid var(--line); background: white; color: var(--ink);
+    padding: 6px 10px; border-radius: 6px; cursor: pointer; font: inherit;
+  }
+  button.demo:hover { border-color: var(--accent); color: var(--accent); }
+  .tip { color: var(--muted); font-size: 13px; }
+
+  details { background: white; border:1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-top: 14px; }
+  details summary { cursor: pointer; font-weight: 600; }
+
+  /* "Wait, this feels weird" section */
+  section.weird { padding: 22px; }
+  .reaction { padding: 18px 0; border-top: 1px solid var(--line); }
+  .reaction:first-of-type { border-top: 0; padding-top: 6px; }
+  .reaction h3 {
+    display:flex; align-items:center; gap: 10px;
+    font-size: 17px; margin: 4px 0 10px; text-transform: none; letter-spacing: 0; color: var(--ink);
+  }
+  .rnum {
+    display:inline-flex; align-items:center; justify-content:center;
+    width: 26px; height:26px; border-radius: 50%;
+    background: var(--accent); color: white; font-weight: 700; font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  /* feature-growth demo */
+  .grow-controls { display:flex; flex-wrap:wrap; gap: 14px; margin: 10px 0; font-size: 13px; }
+  .grow-controls label { cursor: pointer; user-select: none; }
+  .grow-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  @media (max-width: 820px) { .grow-grid { grid-template-columns: 1fr; } }
+  .grow-side {
+    background: var(--code-bg); border-radius: 8px; padding: 10px 12px;
+    display: flex; flex-direction: column;
+  }
+  .grow-h { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; font-weight: 700; }
+  .grow-side pre { margin: 0; padding: 0; background: transparent; font-size: 12px; flex: 1; min-height: 200px; }
+  .grow-stats { font-size: 12px; color: var(--muted); margin-top: 8px; padding-top:8px; border-top: 1px dashed var(--line); }
+  .hot { background: #ffe3e3; display: inline-block; min-width: 100%; }
+  .cool { background: #d3f9d8; display:inline-block; min-width: 100%; }
+
+  /* replay demo */
+  .replay {
+    background: #fafaf7; border:1px solid var(--line); border-radius: 10px; padding: 12px;
+  }
+  .replay .rcount {
+    font-family: ui-monospace, Menlo, monospace; font-size: 22px; min-width: 50px;
+    text-align:center; padding: 2px 10px; background: white; border-radius: 6px; margin: 0 8px;
+    border: 1px solid var(--line); display:inline-block;
+  }
+  .replay button {
+    font: inherit; padding: 5px 10px; border-radius: 6px;
+    border: 1px solid #d8d6d0; background: white; cursor: pointer;
+  }
+  .replay button:hover { border-color: var(--accent); color: var(--accent); }
+  .replay-actions { display:flex; flex-wrap:wrap; gap: 6px; margin: 10px 0; }
+  .replay-history {
+    background: #0e1116; color: #d8dee9; border-radius: 6px; padding: 8px 10px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    word-break: break-all; max-height: 100px; overflow:auto;
+  }
+  .replay-history .rh-h { color: #6c7a89; margin-bottom: 4px; }
+
+  /* rerender demo */
+  .rerender-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .rerender-grid { grid-template-columns: 1fr; } }
+  .rerender-side {
+    background: #fafaf7; border:1px solid var(--line); border-radius: 8px; padding: 12px;
+  }
+  .rerender-h { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; font-weight: 700; }
+  .rerender-side .num {
+    font-family: ui-monospace, Menlo, monospace; font-size: 20px;
+    min-width: 40px; text-align:center; padding: 0 10px; display:inline-block;
+  }
+  .rerender-side input {
+    font: inherit; padding: 4px 8px; border-radius: 5px; border: 1px solid #d8d6d0;
+    margin-right: 8px; width: 130px;
+  }
+  .rerender-side button {
+    font: inherit; padding: 4px 9px; border-radius: 5px;
+    border: 1px solid #d8d6d0; background: white; cursor: pointer;
+  }
+  .rerender-side button:hover { border-color: var(--accent); color: var(--accent); }
+  .rerender-side .render-counter { display:flex; align-items:center; flex-wrap:wrap; gap: 4px; }
+
+  .mermaid {
+    margin: 14px 0;
+    background: white; border:1px solid var(--line); border-radius: 10px; padding: 12px;
+    overflow: auto;
+    max-height: 600px;
+  }
+  .mermaid svg {
+    display: block;
+    margin: 0 auto;
+    width: auto !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid .edgeLabel,
+  .mermaid .edgeLabel p {
+    background: white !important;
+  }
+  .mermaid .edgeLabel {
+    padding: 0 4px;
+  }
+
+  .flow-card {
+    margin: 14px 0;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 42px 24px;
+    overflow: hidden;
+  }
+  .tea-flow {
+    max-width: 820px;
+    margin: 0 auto;
+  }
+  .tea-flow-row,
+  .model-dom-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .flow-node {
+    min-width: 100px;
+    border: 2px solid;
+    padding: 14px 22px;
+    text-align: center;
+    font-weight: 800;
+    color: #333;
+  }
+  .flow-node.view,
+  .flow-node.dom {
+    background: #e7f5ff;
+    border-color: var(--view);
+  }
+  .flow-node.msg {
+    background: #ffe3e3;
+    border-color: var(--msg);
+  }
+  .flow-node.update {
+    background: #f3d9fa;
+    border-color: var(--update);
+  }
+  .flow-node.model {
+    background: #ebfbee;
+    border-color: var(--model);
+  }
+  .flow-node.wide {
+    min-width: 190px;
+  }
+  .flow-arrow {
+    position: relative;
+    flex: 1 1 88px;
+    min-width: 64px;
+    height: 2px;
+    background: #333;
+  }
+  .flow-arrow::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-left: 9px solid #333;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+  }
+  .flow-arrow span {
+    position: absolute;
+    left: 50%;
+    top: -17px;
+    transform: translateX(-50%);
+    background: white;
+    padding: 0 5px;
+    white-space: nowrap;
+    color: #333;
+  }
+  .flow-return {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px auto 0;
+    max-width: 720px;
+    color: #333;
+    font-weight: 600;
+  }
+  .flow-return::before,
+  .flow-return::after {
+    content: "";
+    height: 2px;
+    background: #333;
+    flex: 1;
+  }
+  .flow-return::before {
+    clip-path: polygon(0 50%, 10px 0, 10px 38%, 100% 38%, 100% 62%, 10px 62%, 10px 100%);
+  }
+  .model-dom {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .flow-arrow.dashed-back {
+    background: transparent;
+    border-top: 2px dashed #c92a2a;
+    transform: translateY(28px);
+  }
+  .flow-arrow.dashed-back::after {
+    left: -1px;
+    right: auto;
+    border-left: 0;
+    border-right: 9px solid #c92a2a;
+  }
+  @media (max-width: 720px) {
+    .flow-card { padding: 24px 14px; }
+    .tea-flow-row,
+    .model-dom-row {
+      flex-direction: column;
+      gap: 22px;
+    }
+    .flow-arrow {
+      width: 2px;
+      min-width: 2px;
+      height: 34px;
+      flex: 0 0 34px;
+    }
+    .flow-arrow::after {
+      right: auto;
+      top: auto;
+      bottom: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 9px solid #333;
+      border-bottom: 0;
+    }
+    .flow-arrow span {
+      left: calc(50% + 24px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .flow-return { display: none; }
+    .flow-arrow.dashed-back { display: none; }
+  }
+</style>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.15.0/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: "default",
+    securityLevel: "loose",
+    flowchart: { useMaxWidth: true, htmlLabels: true, curve: "linear" },
+    sequence:  { useMaxWidth: true },
+    state:     { useMaxWidth: true },
+  });
+  const fitMermaidSvgs = () => {
+    document.querySelectorAll(".mermaid svg").forEach((svg) => {
+      const viewBox = svg.getAttribute("viewBox");
+      const parentWidth = svg.parentElement.clientWidth;
+      if (!viewBox || !parentWidth) return;
+      const [x, y, width, height] = viewBox.split(/\s+/).map(Number);
+      if (![x, y, width, height].every(Number.isFinite)) return;
+      const padding = 80;
+      const paddedWidth = width + padding * 2;
+      const paddedHeight = height + padding * 2;
+      svg.setAttribute("viewBox", `${x - padding} ${y - padding} ${paddedWidth} ${paddedHeight}`);
+      const fittedWidth = Math.min(paddedWidth, parentWidth);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.style.setProperty("width", `${fittedWidth}px`, "important");
+      svg.style.setProperty("height", "auto", "important");
+    });
+  };
+  const runMermaid = async () => {
+    await mermaid.run({ querySelector: ".mermaid" });
+    fitMermaidSvgs();
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runMermaid);
+  } else {
+    runMermaid();
+  }
+</script>
+</head>
+<body>
+<main>
+
+  <h1>The Elm Architecture, made tangible</h1>
+  <p class="lede">
+    Click anything in the counter below. Watch the four boxes light up in order &mdash;
+    that's the entire architecture in one cycle:
+    <span class="pill view">view</span> emits a
+    <span class="pill msg">msg</span>, which
+    <span class="pill update">update</span> turns into a new
+    <span class="pill model">model</span>, which renders a new
+    <span class="pill view">view</span>.
+  </p>
+
+  <section class="panel weird">
+    <h2 style="margin-top:0">"Wait, this feels weird"</h2>
+    <p>
+      Four honest reactions almost everyone has when they first see TEA.
+      Each one is a fair instinct &mdash; here's why TEA does what it does,
+      with small things you can play with as you read.
+    </p>
+
+    <div class="flow-card">
+      <div class="tea-flow" role="img" aria-label="View sends user clicks as messages, update creates a new model, and the model re-renders the view.">
+        <div class="tea-flow-row">
+          <div class="flow-node view">VIEW</div>
+          <div class="flow-arrow"><span>user clicks</span></div>
+          <div class="flow-node msg">MSG</div>
+          <div class="flow-arrow"></div>
+          <div class="flow-node update">UPDATE</div>
+          <div class="flow-arrow"><span>new state</span></div>
+          <div class="flow-node model">MODEL</div>
+        </div>
+        <div class="flow-return">re-render</div>
+      </div>
+    </div>
+
+    <!-- Reaction 1 -->
+    <article class="reaction" id="r1">
+      <h3><span class="rnum">1</span> "Why not just mutate state directly?"</h3>
+      <p>
+        The honest day-one answer: you absolutely <i>can</i>, and you should, when the app is tiny:
+      </p>
+<pre>let count = 0;
+inc.onclick = () =&gt; { count++; el.textContent = count; };</pre>
+      <p>
+        Pain shows up when you add features. Each new feature spreads two things across
+        more code: <b>where state changes</b> and <b>where the DOM is updated to match</b>.
+        Tick the features below and watch both columns grow:
+      </p>
+
+      <div id="growDemo">
+        <div class="grow-controls">
+          <label><input type="checkbox" data-f="inc" checked> +1</label>
+          <label><input type="checkbox" data-f="dec"> &minus;1</label>
+          <label><input type="checkbox" data-f="reset"> Reset</label>
+          <label><input type="checkbox" data-f="double"> Double</label>
+          <label><input type="checkbox" data-f="undo"> Undo</label>
+        </div>
+        <div class="grow-grid">
+          <div class="grow-side">
+            <div class="grow-h">Mutation style &mdash; red = "touches state or DOM"</div>
+            <pre id="growMut"></pre>
+            <div class="grow-stats" id="growMutStats"></div>
+          </div>
+          <div class="grow-side">
+            <div class="grow-h">TEA style &mdash; one branch per feature</div>
+            <pre id="growTea"></pre>
+            <div class="grow-stats" id="growTeaStats"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="tip">
+        Watch the red. In the mutation version, every new feature adds more places that
+        touch <code>count</code> <i>and</i> more places that touch the DOM.
+        In TEA, you only add <i>one branch</i> to <code>update</code> &mdash; and
+        <i>nothing</i> changes in the render code, because <code>view</code> already knows how
+        to draw a count. Bigger app, same view function.
+      </p>
+    </article>
+
+    <!-- Reaction 2 -->
+    <article class="reaction" id="r2">
+      <h3><span class="rnum">2</span> "What is a 'msg' actually?"</h3>
+      <p>
+        A msg is just a plain object that <b>names what happened</b>. Compare:
+      </p>
+<pre>// the button does the thing directly:
+inc.onclick = () =&gt; increment();
+
+// the button just says what happened, as data:
+inc.onclick = () =&gt; dispatch({ type: "Increment" });</pre>
+      <p>
+        The second is weirder, but because the msg is data, you can
+        <b>log it, save it, replay it, send it to a server</b>. The click becomes
+        a <i>thing you can hold in your hand</i> instead of a function call that already vanished.
+      </p>
+
+      <div id="replayDemo"></div>
+
+      <p class="tip">
+        Click <code>+</code> and <code>&minus;</code> a few times. Each click pushes a msg
+        into history. Hit <b>Replay</b> to clear the state and re-dispatch every saved msg &mdash;
+        the counter ends up at the exact same number. Now hit <b>Copy history</b> and imagine
+        pasting it into a bug report. <i>That's literally what Redux DevTools does.</i>
+      </p>
+    </article>
+
+    <!-- Reaction 3 -->
+    <article class="reaction" id="r3">
+      <h3><span class="rnum">3</span> "Re-rendering everything seems wasteful"</h3>
+      <p>
+        Correct &mdash; and that's why the demos in this page are simplified.
+        <code>root.innerHTML = ...</code> really does throw away the DOM every time.
+        But the <b>principle</b> stays: the DOM is a <i>picture</i> of the model.
+      </p>
+
+      <div class="flow-card">
+        <div class="model-dom" role="img" aria-label="The model is the source of truth. The view function creates the DOM picture. Never read the DOM as state.">
+          <div class="model-dom-row">
+            <div class="flow-node model wide">MODEL<br><span>source of truth</span></div>
+            <div class="flow-arrow"><span>view function</span></div>
+            <div class="flow-node dom wide">DOM<br><span>picture</span></div>
+          </div>
+          <div class="model-dom-row">
+            <div class="flow-node wide" style="visibility:hidden"></div>
+            <div class="flow-arrow dashed-back"><span>never read DOM as state</span></div>
+            <div class="flow-node wide" style="visibility:hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <p>
+        Real frameworks (React, Lit, Svelte) keep the mental model but change <i>only what differs</i>.
+        Type something in the input below, then click <code>+</code>:
+      </p>
+
+      <div id="rerenderDemo"></div>
+
+      <p class="tip">
+        The "naive" side loses what you typed: <code>innerHTML</code> destroys and recreates the input.
+        The "targeted" side only changes the number, so the input is untouched.
+        <b>Both follow TEA exactly</b> &mdash; the model still drives the DOM. Only the <i>implementation</i>
+        of <code>view</code> is smarter. You as the programmer write the simple version; the framework
+        applies it efficiently.
+      </p>
+    </article>
+
+    <!-- Reaction 4 -->
+    <article class="reaction" id="r4">
+      <h3><span class="rnum">4</span> "Why <code>[model, cmd]</code> instead of just calling fetch?"</h3>
+      <p>
+        Try a metaphor first. Two ways to book a flight:
+      </p>
+      <ul>
+        <li><b>Way A:</b> You pick up the phone, call the airline, give your card. <i>You</i> do the side effect.</li>
+        <li><b>Way B:</b> You write a sticky note: <i>"Book flight to Paris, my card is XYZ, tell me when done."</i> Hand it to an assistant. <i>You describe</i> the side effect as data; <i>someone else</i> performs it.</li>
+      </ul>
+      <p>
+        That's the entire idea. The sticky note is <code>cmd</code>.
+        The assistant is the runtime. <code>update</code> just returns
+        <code>[new model, sticky notes]</code> and stays a pure function from data to data.
+      </p>
+      <p>
+        Concretely, here's what happens when you click "Fetch user" in the demo at the bottom:
+      </p>
+
+      <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant V as View (button)
+  participant U as update (pure)
+  participant R as Runtime
+  participant API as Fake API
+  V->>U: dispatch FetchUser
+  U->>R: returns [Loading model, sticky note: HttpGet]
+  R->>V: render(Loading...)
+  R->>API: GET /api/user
+  Note over U: update is done. It is NOT waiting.
+  API-->>R: user data (700-1500ms later)
+  R->>U: dispatch GotUser with data
+  U->>R: returns [Success model, no effects]
+  R->>V: render(user)
+</div>
+
+      <p>
+        And the user-fetcher's model is just a state machine. The msgs are the transitions:
+      </p>
+
+      <div class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> Idle
+  Idle --> Loading: FetchUser
+  Loading --> Success: GotUser
+  Loading --> Failure: GotError
+  Success --> Idle: Reset
+  Failure --> Idle: Reset
+</div>
+
+      <p class="tip">
+        The win: <code>update</code> never knows about the network, clocks, or randomness.
+        It only sees data going in and data coming out. To test it, you call it with msgs &mdash;
+        no mocking, no fake timers, no waiting. The messy real world lives in exactly one place:
+        the runtime's <code>runEffect</code>.
+      </p>
+    </article>
+  </section>
+
+  <section class="panel">
+    <h3>The loop</h3>
+    <div class="cycle">
+      <div id="n-view"   class="node view">VIEW<small>model &rarr; HTML, emits msgs on input</small></div>
+      <div id="n-msg"    class="node msg">MSG<small>tagged value: "Increment", "Reset", &hellip;</small></div>
+      <div id="n-update" class="node update">UPDATE<small>(msg, model) &rarr; newModel  &mdash; pure</small></div>
+      <div id="n-model"  class="node model">MODEL<small>single immutable value: app state</small></div>
+    </div>
+    <div class="arrows">VIEW &rarr; MSG &rarr; UPDATE &rarr; MODEL &rarr; (re-render) VIEW</div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h3>Live counter (a Web Component)</h3>
+      <counter-app id="counter"></counter-app>
+      <p class="tip">
+        Everything you see is rendered from <code>model</code>. The buttons never touch the DOM directly &mdash;
+        they only <code>dispatch</code> a msg.
+      </p>
+      <div class="row">
+        <button class="demo" onclick="document.getElementById('counter').dispatchExternal({type:'Increment'})">dispatch Increment from outside</button>
+        <button class="demo" onclick="document.getElementById('counter').dispatchExternal({type:'SetBy', n: 10})">dispatch SetBy(+10)</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Current model</h3>
+      <div id="model-view" class="state">{ }</div>
+      <h3 style="margin-top:14px;">Message log</h3>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+
+  <h2>The whole runtime, in 8 lines</h2>
+<pre>function start({ init, update, view, root }) {
+  let model = init;
+  function dispatch(msg) {
+    model = update(msg, model);   // pure step
+    view(model, dispatch, root);  // re-render
+  }
+  view(model, dispatch, root);    // first paint
+  return dispatch;
+}</pre>
+
+  <p>
+    That's it. Everything else &mdash; counters, todos, full apps &mdash; is just
+    a choice of <code>init</code>, <code>update</code>, and <code>view</code>.
+    The counter on this page is wired up exactly like this:
+  </p>
+
+<pre>const init = { count: 0, history: [] };
+
+function update(msg, model) {
+  switch (msg.type) {
+    case "Increment": return { ...model, count: model.count + 1 };
+    case "Decrement": return { ...model, count: model.count - 1 };
+    case "SetBy":     return { ...model, count: model.count + msg.n };
+    case "Reset":     return { ...model, count: 0 };
+    default:          return model;
+  }
+}
+
+function view(model, dispatch, root) {
+  root.innerHTML = `&lt;button id="dec"&gt;-&lt;/button&gt;
+                    &lt;span&gt;${model.count}&lt;/span&gt;
+                    &lt;button id="inc"&gt;+&lt;/button&gt;`;
+  root.getElementById("inc").onclick = () =&gt; dispatch({ type: "Increment" });
+  root.getElementById("dec").onclick = () =&gt; dispatch({ type: "Decrement" });
+}</pre>
+
+  <details>
+    <summary>Why this matters (the three properties you get for free)</summary>
+    <p><b>1. Single source of truth.</b> The DOM is a <i>projection</i> of <code>model</code>, never the other way around. You never have to ask the DOM "what's the current value?" &mdash; the model already knows.</p>
+    <p><b>2. Pure, testable update.</b> <code>update</code> is just a function. <code>update({type:"Increment"}, {count:5})</code> is a one-line unit test. No mocking, no DOM.</p>
+    <p><b>3. A replay-able history.</b> Because every change goes through a msg, the log on the right <i>is</i> the full history of the app. Save it, replay it, you get the same state. This is exactly how Redux DevTools' time travel works.</p>
+  </details>
+
+  <details>
+    <summary>What real Elm adds that this demo doesn't</summary>
+    <p><b>Cmd</b> &mdash; <code>update</code> returns <code>[newModel, cmd]</code>, where <code>cmd</code> describes a side effect (HTTP, random, &hellip;) for the runtime to perform. Keeps <code>update</code> pure even when you talk to the network.</p>
+    <p><b>Sub</b> &mdash; declarative subscriptions (timers, websockets, keyboard). The runtime diffs them each tick instead of you wiring/unwiring listeners.</p>
+    <p><b>Virtual DOM</b> &mdash; re-rendering <code>innerHTML</code> is fine here but blows away focus/selection in bigger apps. Swap <code>view</code> for <code>lit-html</code> or <code>morphdom</code> and the architecture is unchanged.</p>
+  </details>
+
+  <h2>Composition: a parent with two child counters</h2>
+  <p>
+    When one component grows, you split it. Each child keeps its own
+    <code>init / update / view</code> and its own <code>Msg</code> type.
+    The parent <i>nests</i> the child's model and <i>wraps</i> the child's msgs
+    with a tag (<code>LeftMsg</code>, <code>RightMsg</code>) so its <code>update</code>
+    knows which child to route them to. The architecture doesn't change &mdash;
+    it just nests.
+  </p>
+
+  <section class="panel">
+    <h3>Live parent</h3>
+    <two-counters id="two"></two-counters>
+    <p class="tip">
+      Both children dispatch the <i>same</i> child msgs (<code>Increment</code>, <code>Decrement</code>, <code>Reset</code>).
+      The parent decides which child each one belongs to by wrapping it.
+      Notice the log: every entry shows the <span class="pill msg">parent msg</span> with the child msg nested inside.
+    </p>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h3>Parent model</h3>
+      <div id="two-model" class="state">{ }</div>
+    </section>
+    <section class="panel">
+      <h3>Parent message log</h3>
+      <div id="two-log" class="log"></div>
+    </section>
+  </div>
+
+  <h2>How the wrapping looks in code</h2>
+<pre>// --- child (same as before) ---
+const counterInit = { count: 0 };
+function counterUpdate(msg, model) {
+  switch (msg.type) {
+    case "Increment": return { count: model.count + 1 };
+    case "Decrement": return { count: model.count - 1 };
+    case "Reset":     return { count: 0 };
+  }
+}
+
+// --- parent ---
+const init = { left: counterInit, right: counterInit };
+
+function update(msg, model) {
+  switch (msg.type) {
+    case "LeftMsg":  return { ...model, left:  counterUpdate(msg.child, model.left)  };
+    case "RightMsg": return { ...model, right: counterUpdate(msg.child, model.right) };
+    case "ResetAll": return { left: counterInit, right: counterInit };
+    case "SwapSides": return { left: model.right, right: model.left };
+  }
+}
+
+function view(model, dispatch, root) {
+  // Give each child its own dispatcher that wraps msgs with the right tag.
+  const leftDispatch  = (childMsg) =&gt; dispatch({ type: "LeftMsg",  child: childMsg });
+  const rightDispatch = (childMsg) =&gt; dispatch({ type: "RightMsg", child: childMsg });
+
+  counterView(model.left,  leftDispatch,  leftRoot);
+  counterView(model.right, rightDispatch, rightRoot);
+}</pre>
+
+  <p>
+    Three things to notice:
+  </p>
+  <ul>
+    <li><b>The child knows nothing about the parent.</b> <code>counterUpdate</code> is the exact same function from the first demo. It still just takes <code>(msg, model)</code> and returns a new model.</li>
+    <li><b>The parent owns the child's model.</b> <code>model.left</code> and <code>model.right</code> are just two slots holding child models. Same shape, independent state.</li>
+    <li><b>Wrapped dispatchers are the glue.</b> Each child gets a <code>dispatch</code> that prepends a tag. That's the entire trick &mdash; the parent's <code>update</code> uses that tag to route the msg back to the correct child.</li>
+  </ul>
+  <p>
+    This nests as deep as you like (parent of parent of child). No global store, no context, no observer pattern.
+  </p>
+
+  <h2>Effects: keeping <code>update</code> pure when the network exists</h2>
+  <p>
+    So far <code>update</code> has been a pure function &mdash; same inputs, same output, no I/O.
+    But real apps do HTTP, timers, random numbers, websockets. How do we keep <code>update</code>
+    pure when we need side effects?
+  </p>
+  <p>
+    Elm's answer: <code>update</code> doesn't <i>perform</i> effects, it <i>describes</i> them.
+    It returns a tuple <code>[newModel, cmd]</code> where <code>cmd</code> is a plain data value
+    describing what should happen (&ldquo;GET <code>/api/user</code>, dispatch <code>GotUser</code> when
+    it returns&rdquo;). The runtime &mdash; not your code &mdash; performs the effect and dispatches
+    the result back as a new msg. <code>update</code> stays a pure function from data to data.
+  </p>
+
+  <section class="panel">
+    <h3>Live: fake HTTP fetch</h3>
+    <user-fetcher id="fetcher"></user-fetcher>
+    <p class="tip">
+      The fake fetch takes 700&ndash;1500&thinsp;ms and fails ~25% of the time.
+      Click "Fetch user" and watch: the model goes <code>Idle &rarr; Loading</code>, then later
+      the runtime dispatches a <code>GotUser</code> or <code>GotError</code> msg &mdash; that's
+      the effect coming home.
+    </p>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h3>Model</h3>
+      <div id="fx-model" class="state">{ }</div>
+    </section>
+    <section class="panel">
+      <h3>Msg + effect log</h3>
+      <div id="fx-log" class="log"></div>
+    </section>
+  </div>
+
+  <h2>The effects-aware runtime</h2>
+<pre>function startFx({ init, update, view, runEffect, root, ...hooks }) {
+  let [model, initialCmd] = init;
+
+  function dispatch(msg) {
+    const [next, cmd] = update(msg, model);   // pure: returns data + a description
+    model = next;
+    view(model, dispatch, root);
+    runCmd(cmd);                              // runtime performs effects
+  }
+  function runCmd(cmd) {
+    (cmd || []).forEach(effect =&gt; runEffect(effect, dispatch));
+  }
+
+  view(model, dispatch, root);
+  runCmd(initialCmd);
+  return { dispatch };
+}</pre>
+
+  <p>The <code>update</code> function is still pure &mdash; it just returns a richer value:</p>
+
+<pre>const init = [{ status: "Idle", user: null, error: null }, []];
+
+function update(msg, model) {
+  switch (msg.type) {
+    case "FetchUser":
+      return [
+        { ...model, status: "Loading", error: null },
+        [{ type: "HttpGet",
+           url: "/api/users/random",
+           onSuccess: (data) =&gt; ({ type: "GotUser",  data }),
+           onError:   (err)  =&gt; ({ type: "GotError", err  }) }]
+      ];
+
+    case "GotUser":
+      return [{ status: "Success", user: msg.data, error: null }, []];
+
+    case "GotError":
+      return [{ status: "Failure", user: null, error: msg.err }, []];
+
+    case "Reset":
+      return [{ status: "Idle", user: null, error: null }, []];
+  }
+}</pre>
+
+  <p>And only the <i>runtime</i> talks to the outside world:</p>
+
+<pre>function runEffect(effect, dispatch) {
+  switch (effect.type) {
+    case "HttpGet":
+      fakeFetch(effect.url)
+        .then(data =&gt; dispatch(effect.onSuccess(data)))
+        .catch(err  =&gt; dispatch(effect.onError(err)));
+      return;
+    // case "RandomInt": ...
+    // case "Delay":     ...
+  }
+}</pre>
+
+  <p>Three things this buys you:</p>
+  <ul>
+    <li><b><code>update</code> stays trivially testable.</b> It returns <i>data</i>. You can assert &ldquo;dispatching <code>FetchUser</code> on an Idle model should return a Loading model and one <code>HttpGet</code> command&rdquo; without ever touching the network.</li>
+    <li><b>Effects are a known, finite set.</b> All side effects live in <code>runEffect</code>. To swap fetch for a mock in tests, you swap that one function.</li>
+    <li><b>The log tells the whole story.</b> Loading appears as a msg; the response appears as a msg later. Time-travel debugging still works because the &ldquo;effect happened&rdquo; is recorded as a msg, not as hidden mutation.</li>
+  </ul>
+
+</main>
+
+<script type="module">
+  // ---------- The runtime ----------
+  function start({ init, update, view, root, onMsg, onModel }) {
+    let model = init;
+    function dispatch(msg) {
+      const next = update(msg, model);
+      onMsg && onMsg(msg, model, next);
+      model = next;
+      onModel && onModel(model);
+      view(model, dispatch, root);
+    }
+    onModel && onModel(model);
+    view(model, dispatch, root);
+    return { dispatch, get model() { return model; } };
+  }
+
+  // ---------- Cycle-diagram flasher ----------
+  const nodes = {
+    view:   document.getElementById("n-view"),
+    msg:    document.getElementById("n-msg"),
+    update: document.getElementById("n-update"),
+    model:  document.getElementById("n-model"),
+  };
+  function flash(seq) {
+    seq.forEach((key, i) => {
+      setTimeout(() => {
+        const el = nodes[key];
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 260);
+      }, i * 280);
+    });
+  }
+
+  // ---------- Logging panel ----------
+  const logEl = document.getElementById("log");
+  const modelEl = document.getElementById("model-view");
+  function logMsg(msg, before, after) {
+    const t = new Date().toLocaleTimeString();
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    entry.innerHTML =
+      `<div><span class="t">[${t}]</span> dispatch <span class="m">${JSON.stringify(msg)}</span></div>` +
+      `<div>&nbsp;&nbsp;model: <span class="a">${JSON.stringify(before)}</span> &rarr; <span class="mo">${JSON.stringify(after)}</span></div>`;
+    logEl.prepend(entry);
+  }
+  function showModel(m) { modelEl.textContent = JSON.stringify(m, null, 2); }
+
+  // ---------- The Web Component ----------
+  class CounterApp extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: "open" });
+
+      // Component-scoped styles live in the shadow root.
+      const style = document.createElement("style");
+      style.textContent = `
+        :host { display:block; }
+        .box { display:flex; align-items:center; gap:10px; padding: 10px 6px; }
+        button {
+          font: inherit; padding: 6px 12px; border-radius: 6px;
+          border: 1px solid #d8d6d0; background: white; cursor: pointer;
+        }
+        button:hover { border-color: #5a3ec8; color:#5a3ec8; }
+        .count {
+          font-family: ui-monospace, Menlo, monospace;
+          font-size: 28px; min-width: 64px; text-align: center;
+          padding: 2px 12px; border-radius: 8px; background: #f4f1ec;
+        }
+        .meta { color:#6b6b6b; font-size: 12px; margin-left: auto; }
+      `;
+      this.shadowRoot.appendChild(style);
+
+      const root = document.createElement("div");
+      this.shadowRoot.appendChild(root);
+
+      // -- The three pure pieces --
+      const init = { count: 0, clicks: 0 };
+
+      const update = (msg, model) => {
+        switch (msg.type) {
+          case "Increment": return { count: model.count + 1, clicks: model.clicks + 1 };
+          case "Decrement": return { count: model.count - 1, clicks: model.clicks + 1 };
+          case "SetBy":     return { count: model.count + msg.n, clicks: model.clicks + 1 };
+          case "Reset":     return { count: 0, clicks: model.clicks + 1 };
+          default:          return model;
+        }
+      };
+
+      const view = (model, dispatch, root) => {
+        root.innerHTML = `
+          <div class="box">
+            <button data-msg="Decrement">&minus;</button>
+            <div class="count">${model.count}</div>
+            <button data-msg="Increment">+</button>
+            <button data-msg="Reset">reset</button>
+            <span class="meta">${model.clicks} click${model.clicks === 1 ? "" : "s"}</span>
+          </div>
+        `;
+        root.querySelectorAll("button[data-msg]").forEach(b => {
+          b.onclick = () => dispatch({ type: b.dataset.msg });
+        });
+      };
+
+      // Start the runtime, wiring in the visualizers.
+      const app = start({
+        init, update, view, root,
+        onMsg: (msg, before, after) => {
+          flash(["view", "msg", "update", "model", "view"]);
+          logMsg(msg, before, after);
+        },
+        onModel: showModel,
+      });
+
+      // expose a way to dispatch from outside the shadow root (for the demo buttons)
+      this.dispatchExternal = app.dispatch;
+    }
+  }
+  customElements.define("counter-app", CounterApp);
+
+  // ====================================================================
+  // Parent with two child counters
+  // ====================================================================
+
+  // --- reusable child ---
+  const counterInit = { count: 0 };
+  function counterUpdate(msg, model) {
+    switch (msg.type) {
+      case "Increment": return { count: model.count + 1 };
+      case "Decrement": return { count: model.count - 1 };
+      case "Reset":     return { count: 0 };
+      default:          return model;
+    }
+  }
+  function counterView(model, dispatch, root, label) {
+    root.innerHTML = `
+      <div class="child">
+        <div class="label">${label}</div>
+        <div class="row2">
+          <button data-msg="Decrement">&minus;</button>
+          <div class="count">${model.count}</div>
+          <button data-msg="Increment">+</button>
+          <button class="reset" data-msg="Reset">reset</button>
+        </div>
+      </div>
+    `;
+    root.querySelectorAll("button[data-msg]").forEach(b => {
+      b.onclick = () => dispatch({ type: b.dataset.msg });
+    });
+  }
+
+  const twoLogEl   = document.getElementById("two-log");
+  const twoModelEl = document.getElementById("two-model");
+  function showTwoModel(m) { twoModelEl.textContent = JSON.stringify(m, null, 2); }
+  function logTwoMsg(msg, before, after) {
+    const t = new Date().toLocaleTimeString();
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    entry.innerHTML =
+      `<div><span class="t">[${t}]</span> dispatch <span class="m">${JSON.stringify(msg)}</span></div>` +
+      `<div>&nbsp;&nbsp;model: <span class="a">${JSON.stringify(before)}</span></div>` +
+      `<div>&nbsp;&nbsp;&nbsp;&nbsp;&rarr; <span class="mo">${JSON.stringify(after)}</span></div>`;
+    twoLogEl.prepend(entry);
+  }
+
+  class TwoCounters extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: "open" });
+
+      const style = document.createElement("style");
+      style.textContent = `
+        :host { display:block; }
+        .wrap { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .child {
+          border: 1px solid #e3e3df; border-radius: 10px; padding: 12px;
+          background: #fafaf7;
+        }
+        .label { font-size: 12px; color: #6b6b6b; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+        .row2 { display:flex; align-items:center; gap:10px; }
+        button {
+          font: inherit; padding: 6px 12px; border-radius: 6px;
+          border: 1px solid #d8d6d0; background: white; cursor: pointer;
+        }
+        button:hover { border-color: #5a3ec8; color:#5a3ec8; }
+        button.reset { margin-left: auto; }
+        .count {
+          font-family: ui-monospace, Menlo, monospace; font-size: 24px;
+          min-width: 56px; text-align:center; padding: 2px 10px;
+          background: white; border-radius: 8px; border: 1px solid #ece6ff;
+        }
+        .summary {
+          display:flex; gap: 12px; align-items: center; margin-top: 14px;
+          padding: 10px 12px; border-radius: 8px; background: #ece6ff;
+        }
+        .summary .total { font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
+        .summary .spacer { flex:1; }
+      `;
+      this.shadowRoot.appendChild(style);
+
+      const host = document.createElement("div");
+      host.innerHTML = `
+        <div class="wrap">
+          <div id="left"></div>
+          <div id="right"></div>
+        </div>
+        <div class="summary">
+          <span>Sum: <span id="total" class="total">0</span></span>
+          <span class="spacer"></span>
+          <button id="swap">swap sides</button>
+          <button id="resetAll">reset all</button>
+        </div>
+      `;
+      this.shadowRoot.appendChild(host);
+      const leftRoot  = host.querySelector("#left");
+      const rightRoot = host.querySelector("#right");
+      const totalEl   = host.querySelector("#total");
+      const swapBtn   = host.querySelector("#swap");
+      const resetBtn  = host.querySelector("#resetAll");
+
+      // --- parent ---
+      const init = { left: counterInit, right: counterInit };
+
+      const update = (msg, model) => {
+        switch (msg.type) {
+          case "LeftMsg":   return { ...model, left:  counterUpdate(msg.child, model.left)  };
+          case "RightMsg":  return { ...model, right: counterUpdate(msg.child, model.right) };
+          case "ResetAll":  return { left: counterInit, right: counterInit };
+          case "SwapSides": return { left: model.right, right: model.left };
+          default:          return model;
+        }
+      };
+
+      const view = (model, dispatch) => {
+        // Each child gets its own dispatcher that wraps msgs with the routing tag.
+        const leftDispatch  = (childMsg) => dispatch({ type: "LeftMsg",  child: childMsg });
+        const rightDispatch = (childMsg) => dispatch({ type: "RightMsg", child: childMsg });
+
+        counterView(model.left,  leftDispatch,  leftRoot,  "Left");
+        counterView(model.right, rightDispatch, rightRoot, "Right");
+
+        totalEl.textContent = model.left.count + model.right.count;
+        swapBtn.onclick  = () => dispatch({ type: "SwapSides" });
+        resetBtn.onclick = () => dispatch({ type: "ResetAll"  });
+      };
+
+      start({
+        init, update,
+        view: (m, d) => view(m, d),
+        root: null,
+        onMsg: (msg, before, after) => {
+          flash(["view", "msg", "update", "model", "view"]);
+          logTwoMsg(msg, before, after);
+        },
+        onModel: showTwoModel,
+      });
+    }
+  }
+  customElements.define("two-counters", TwoCounters);
+
+  // ====================================================================
+  // Effects-aware runtime + fake HTTP fetcher
+  // ====================================================================
+
+  function startFx({ init, update, view, runEffect, root, onMsg, onModel, onEffect }) {
+    let [model, initialCmd] = init;
+
+    function dispatch(msg) {
+      const [next, cmd] = update(msg, model);
+      const before = model;
+      model = next;
+      onMsg    && onMsg(msg, before, model);
+      onModel  && onModel(model);
+      view(model, dispatch, root);
+      runCmd(cmd);
+    }
+    function runCmd(cmd) {
+      (cmd || []).forEach(effect => {
+        onEffect && onEffect(effect);
+        runEffect(effect, dispatch);
+      });
+    }
+
+    onModel && onModel(model);
+    view(model, dispatch, root);
+    runCmd(initialCmd);
+    return { dispatch };
+  }
+
+  // Fake HTTP: random latency, occasional failure.
+  const SAMPLE_USERS = [
+    { name: "Ada Lovelace",     role: "Mathematician" },
+    { name: "Alan Turing",      role: "Cryptanalyst" },
+    { name: "Grace Hopper",     role: "Rear Admiral" },
+    { name: "Edsger Dijkstra",  role: "Computer Scientist" },
+    { name: "Barbara Liskov",   role: "Computer Scientist" },
+    { name: "Margaret Hamilton",role: "Software Engineer" },
+  ];
+  function fakeFetch(url) {
+    return new Promise((resolve, reject) => {
+      const delay = 700 + Math.random() * 800;
+      setTimeout(() => {
+        if (Math.random() < 0.25) {
+          reject(`network error fetching ${url}`);
+        } else {
+          const u = SAMPLE_USERS[Math.floor(Math.random() * SAMPLE_USERS.length)];
+          resolve({ ...u, fetchedAt: new Date().toLocaleTimeString() });
+        }
+      }, delay);
+    });
+  }
+
+  // The runtime knows how to perform effects.
+  function runEffect(effect, dispatch) {
+    switch (effect.type) {
+      case "HttpGet":
+        fakeFetch(effect.url)
+          .then(data => dispatch(effect.onSuccess(data)))
+          .catch(err  => dispatch(effect.onError(err)));
+        return;
+    }
+  }
+
+  const fxLogEl   = document.getElementById("fx-log");
+  const fxModelEl = document.getElementById("fx-model");
+  function showFxModel(m) { fxModelEl.textContent = JSON.stringify(m, null, 2); }
+  function logFxMsg(msg, before, after) {
+    const t = new Date().toLocaleTimeString();
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    entry.innerHTML =
+      `<div><span class="t">[${t}]</span> dispatch <span class="m">${JSON.stringify(msg)}</span></div>` +
+      `<div>&nbsp;&nbsp;&rarr; <span class="mo">${JSON.stringify(after)}</span></div>`;
+    fxLogEl.prepend(entry);
+  }
+  function logFxEffect(effect) {
+    const t = new Date().toLocaleTimeString();
+    // Strip non-serializable fields (functions) for display.
+    const printable = { type: effect.type, url: effect.url };
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    entry.innerHTML =
+      `<div><span class="t">[${t}]</span> <span class="a">runtime performs effect</span> <span class="m">${JSON.stringify(printable)}</span></div>`;
+    fxLogEl.prepend(entry);
+  }
+
+  class UserFetcher extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: "open" });
+
+      const style = document.createElement("style");
+      style.textContent = `
+        :host { display:block; }
+        .row { display:flex; gap:10px; align-items:center; flex-wrap: wrap; }
+        button {
+          font: inherit; padding: 6px 12px; border-radius: 6px;
+          border: 1px solid #d8d6d0; background: white; cursor: pointer;
+        }
+        button:hover:not(:disabled) { border-color: #5a3ec8; color:#5a3ec8; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        .card {
+          margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+          border: 1px solid #e3e3df; background: #fafaf7; min-height: 60px;
+        }
+        .status {
+          display:inline-block; padding: 2px 8px; border-radius: 999px;
+          font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+          margin-bottom: 8px;
+        }
+        .status.Idle    { background:#eee; color:#555; }
+        .status.Loading { background:#fff3bf; color:#946200; }
+        .status.Success { background:#d3f9d8; color:#2b8a3e; }
+        .status.Failure { background:#ffe3e3; color:#c92a2a; }
+        .name { font-weight: 700; font-size: 18px; }
+        .role { color: #6b6b6b; }
+        .err  { color: #c92a2a; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+        .spinner {
+          display:inline-block; width: 14px; height: 14px; border-radius: 50%;
+          border: 2px solid #d8d6d0; border-top-color: #5a3ec8;
+          animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+      `;
+      this.shadowRoot.appendChild(style);
+
+      const root = document.createElement("div");
+      this.shadowRoot.appendChild(root);
+
+      // --- init returns [model, cmd]  (cmd is [] here — no startup effect)
+      const init = [{ status: "Idle", user: null, error: null }, []];
+
+      const update = (msg, model) => {
+        switch (msg.type) {
+          case "FetchUser":
+            return [
+              { ...model, status: "Loading", error: null },
+              [{
+                type: "HttpGet",
+                url: "/api/users/random",
+                onSuccess: (data) => ({ type: "GotUser",  data }),
+                onError:   (err)  => ({ type: "GotError", err  }),
+              }]
+            ];
+          case "GotUser":
+            return [{ status: "Success", user: msg.data, error: null }, []];
+          case "GotError":
+            return [{ status: "Failure", user: null, error: msg.err }, []];
+          case "Reset":
+            return [{ status: "Idle", user: null, error: null }, []];
+          default:
+            return [model, []];
+        }
+      };
+
+      const view = (model, dispatch, root) => {
+        const busy = model.status === "Loading";
+        let body = "";
+        if (model.status === "Idle")    body = `<div>No user yet. Click "Fetch user".</div>`;
+        if (model.status === "Loading") body = `<div><span class="spinner"></span>fetching&hellip;</div>`;
+        if (model.status === "Success") body = `<div class="name">${model.user.name}</div><div class="role">${model.user.role} &middot; ${model.user.fetchedAt}</div>`;
+        if (model.status === "Failure") body = `<div class="err">${model.error}</div>`;
+
+        root.innerHTML = `
+          <div class="row">
+            <button id="fetch" ${busy ? "disabled" : ""}>Fetch user</button>
+            <button id="reset">Reset</button>
+          </div>
+          <div class="card">
+            <span class="status ${model.status}">${model.status}</span>
+            ${body}
+          </div>
+        `;
+        root.querySelector("#fetch").onclick = () => dispatch({ type: "FetchUser" });
+        root.querySelector("#reset").onclick = () => dispatch({ type: "Reset" });
+      };
+
+      startFx({
+        init, update, view, runEffect, root,
+        onMsg:    (msg, before, after) => { flash(["view","msg","update","model","view"]); logFxMsg(msg, before, after); },
+        onEffect: logFxEffect,
+        onModel:  showFxModel,
+      });
+    }
+  }
+  customElements.define("user-fetcher", UserFetcher);
+
+  // ====================================================================
+  // "Wait, this feels weird" interactive demos
+  // ====================================================================
+
+  // ---------- 1. Feature-growth comparison ----------
+  const GROW = {
+    inc:    { mut: [`inc.onclick = () => { count++; el.textContent = count; };`],
+              tea: [`case "Increment": return { count: m.count + 1 };`] },
+    dec:    { mut: [`dec.onclick = () => { count--; el.textContent = count; };`],
+              tea: [`case "Decrement": return { count: m.count - 1 };`] },
+    reset:  { mut: [`reset.onclick = () => { count = 0; el.textContent = count; };`],
+              tea: [`case "Reset": return { count: 0 };`] },
+    double: { mut: [`dbl.onclick = () => { count = count * 2; el.textContent = count; };`],
+              tea: [`case "Double": return { count: m.count * 2 };`] },
+    undo:   { mut: [
+                `// Undo needs history. You now also do:`,
+                `let history = [];`,
+                `// inside every other handler, before mutating:`,
+                `//   history.push(count);`,
+                `undo.onclick = () => { count = history.pop() ?? 0; el.textContent = count; };`],
+              tea: [`case "Undo": return { count: m.prev ?? 0 };`] },
+  };
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  }
+
+  function renderGrow() {
+    const checked = [...document.querySelectorAll("#growDemo input[data-f]")]
+      .filter(i => i.checked).map(i => i.dataset.f);
+
+    // mutation side
+    const mutLines = [`let count = 0;`, `const el = document.getElementById("count");`, ``];
+    checked.forEach(k => { mutLines.push(...GROW[k].mut); mutLines.push(``); });
+    const mutHtml = mutLines.map(line => {
+      const touchesState = /\bcount\s*(=|\+\+|--|\*=|\+=|-=)/.test(line) || /count\s*=\s*history\.pop/.test(line);
+      const touchesDom   = /textContent/.test(line);
+      const hot = touchesState || touchesDom;
+      return hot ? `<span class="hot">${escapeHtml(line) || "&nbsp;"}</span>` : escapeHtml(line);
+    }).join("\n");
+    document.getElementById("growMut").innerHTML = mutHtml || "&nbsp;";
+
+    // TEA side
+    const teaLines = [
+      `const view = (m) => \`<span>\${m.count}</span>\`;`,
+      ``,
+      `function update(msg, m) {`,
+      `  switch (msg.type) {`,
+      ...checked.map(k => `    ` + GROW[k].tea[0]),
+      `    default: return m;`,
+      `  }`,
+      `}`
+    ];
+    const teaHtml = teaLines.map(line => {
+      return /^\s*case "/.test(line)
+        ? `<span class="cool">${escapeHtml(line)}</span>`
+        : escapeHtml(line);
+    }).join("\n");
+    document.getElementById("growTea").innerHTML = teaHtml;
+
+    // stats
+    const mutStateSites = mutLines.filter(l => /\bcount\s*(=|\+\+|--|\*=|\+=|-=)/.test(l) || /count\s*=\s*history\.pop/.test(l)).length;
+    const mutDomSites   = mutLines.filter(l => /textContent/.test(l)).length;
+    document.getElementById("growMutStats").innerHTML =
+      `Places that change state: <b style="color:#c92a2a">${mutStateSites}</b>. ` +
+      `Places that touch DOM: <b style="color:#c92a2a">${mutDomSites}</b>.`;
+    document.getElementById("growTeaStats").innerHTML =
+      `Places that change state: <b style="color:#2b8a3e">1</b> (<code>update</code>). ` +
+      `Places that touch DOM: <b style="color:#2b8a3e">1</b> (<code>view</code>).`;
+  }
+  document.querySelectorAll("#growDemo input[data-f]")
+    .forEach(i => i.addEventListener("change", renderGrow));
+  renderGrow();
+
+  // ---------- 2. Replay demo ----------
+  (function setupReplay() {
+    const root = document.getElementById("replayDemo");
+    let model = { count: 0 };
+    let history = [];
+
+    function update(msg, m) {
+      switch (msg.type) {
+        case "Increment": return { count: m.count + 1 };
+        case "Decrement": return { count: m.count - 1 };
+        default: return m;
+      }
+    }
+    function dispatch(msg) {
+      history.push(msg);
+      model = update(msg, model);
+      render();
+    }
+    function render() {
+      root.innerHTML = `
+        <div class="replay">
+          <div>
+            <button id="rdec">&minus;</button>
+            <span class="rcount">${model.count}</span>
+            <button id="rinc">+</button>
+          </div>
+          <div class="replay-actions">
+            <button id="rreplay">Replay history</button>
+            <button id="rsave">Copy history</button>
+            <button id="rload">Load history</button>
+            <button id="rclear">Clear</button>
+          </div>
+          <div class="replay-history">
+            <div class="rh-h">history (${history.length} msg${history.length===1?"":"s"}):</div>
+            <code>${escapeHtml(JSON.stringify(history))}</code>
+          </div>
+        </div>
+      `;
+      root.querySelector("#rinc").onclick = () => dispatch({type:"Increment"});
+      root.querySelector("#rdec").onclick = () => dispatch({type:"Decrement"});
+      root.querySelector("#rreplay").onclick = () => {
+        const saved = [...history];
+        history = []; model = { count: 0 }; render();
+        let i = 0;
+        const next = () => {
+          if (i >= saved.length) return;
+          dispatch(saved[i]); i++;
+          setTimeout(next, 220);
+        };
+        next();
+      };
+      root.querySelector("#rsave").onclick = async () => {
+        const text = JSON.stringify(history);
+        try { await navigator.clipboard.writeText(text); alert("Copied " + history.length + " msgs to clipboard."); }
+        catch { prompt("Copy this:", text); }
+      };
+      root.querySelector("#rload").onclick = () => {
+        const v = prompt("Paste msg history JSON (an array):", JSON.stringify(history));
+        if (v === null) return;
+        try {
+          const msgs = JSON.parse(v);
+          if (!Array.isArray(msgs)) throw 0;
+          history = []; model = { count: 0 };
+          msgs.forEach(m => dispatch(m));
+        } catch { alert("Invalid JSON array."); }
+      };
+      root.querySelector("#rclear").onclick = () => { history = []; model = { count: 0 }; render(); };
+    }
+    render();
+  })();
+
+  // ---------- 3. Re-render comparison ----------
+  (function setupRerender() {
+    const root = document.getElementById("rerenderDemo");
+    root.innerHTML = `
+      <div class="rerender-grid">
+        <div class="rerender-side">
+          <div class="rerender-h">Naive: rewrite innerHTML on every change</div>
+          <div id="renderA" class="render-counter"></div>
+        </div>
+        <div class="rerender-side">
+          <div class="rerender-h">Targeted: only update the number</div>
+          <div id="renderB" class="render-counter"></div>
+        </div>
+      </div>
+    `;
+
+    // Side A: innerHTML rewrite
+    let modelA = { count: 0 };
+    const aRoot = document.getElementById("renderA");
+    function renderA() {
+      aRoot.innerHTML = `
+        <input type="text" placeholder="type here..." />
+        <button id="aDec">&minus;</button>
+        <span class="num">${modelA.count}</span>
+        <button id="aInc">+</button>
+      `;
+      aRoot.querySelector("#aInc").onclick = () => { modelA = { count: modelA.count + 1 }; renderA(); };
+      aRoot.querySelector("#aDec").onclick = () => { modelA = { count: modelA.count - 1 }; renderA(); };
+    }
+    renderA();
+
+    // Side B: targeted update
+    let modelB = { count: 0 };
+    const bRoot = document.getElementById("renderB");
+    bRoot.innerHTML = `
+      <input type="text" placeholder="type here..." />
+      <button id="bDec">&minus;</button>
+      <span class="num">${modelB.count}</span>
+      <button id="bInc">+</button>
+    `;
+    const bNum = bRoot.querySelector(".num");
+    function renderB() { bNum.textContent = modelB.count; }
+    bRoot.querySelector("#bInc").onclick = () => { modelB = { count: modelB.count + 1 }; renderB(); };
+    bRoot.querySelector("#bDec").onclick = () => { modelB = { count: modelB.count - 1 }; renderB(); };
+  })();
+</script>
+</body>
+</html>
